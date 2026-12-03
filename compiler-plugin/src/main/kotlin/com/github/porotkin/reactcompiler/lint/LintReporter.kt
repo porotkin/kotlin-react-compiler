@@ -1,6 +1,5 @@
 package com.github.porotkin.reactcompiler.lint
 
-import org.jetbrains.kotlin.AbstractKtSourceElement
 import org.jetbrains.kotlin.KtOffsetsOnlySourceElement
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.com.intellij.psi.PsiElement
@@ -36,24 +35,9 @@ internal class LintReporter(
         // Code the compiler generated has no position of its own: such a report goes to the start of the file.
         val source = if (at.startOffset >= 0) KtOffsetsOnlySourceElement(at.startOffset, at.endOffset) else KtOffsetsOnlySourceElement(0, 0)
         // The compiler prints a diagnostic without its name, which is what a reader needs to suppress or configure it.
-        context.diagnosticReporter.at(source, at, file).report(factory, "$message [${rule.name}]")
+        context.diagnosticReporter.at(at, file, source).report(factory, "$message [${rule.name}]")
     }
 }
-
-// https://youtrack.jetbrains.com/issue/KT-87385
-@Suppress("EXTENSION_SHADOWED_BY_MEMBER")
-private fun IrDiagnosticReporter.at(
-    source: AbstractKtSourceElement,
-    irElement: IrElement,
-    file: IrFile,
-): IrDiagnosticReporter.IrDiagnosticContext = at(irElement, file, source)
-
-@Suppress("EXTENSION_SHADOWED_BY_MEMBER")
-private fun IrDiagnosticReporter.at(
-    irElement: IrElement,
-    file: IrFile,
-    source: AbstractKtSourceElement,
-): IrDiagnosticReporter.IrDiagnosticContext = at(source, irElement, file)
 
 private object LintDiagnostics : KtDiagnosticsContainer() {
     private val errors = LintRule.entries.associateWith { factory(it, Severity.ERROR) }
