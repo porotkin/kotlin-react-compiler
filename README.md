@@ -3,7 +3,7 @@
 [![Test](https://github.com/porotkin/kotlin-react-compiler/actions/workflows/test.yml/badge.svg)](https://github.com/porotkin/kotlin-react-compiler/actions/workflows/test.yml)
 [![Maven Central](https://img.shields.io/maven-central/v/io.github.porotkin.reactcompiler/compiler-plugin)](https://central.sonatype.com/artifact/io.github.porotkin.reactcompiler/compiler-plugin)
 [![Gradle Plugin Portal](https://img.shields.io/gradle-plugin-portal/v/io.github.porotkin.kotlin-react-compiler)](https://plugins.gradle.org/plugin/io.github.porotkin.kotlin-react-compiler)
-[![Kotlin](https://img.shields.io/badge/kotlin-2.4.21-blue.svg?logo=kotlin)](https://kotlinlang.org)
+[![Kotlin](https://img.shields.io/badge/kotlin-2.5.0-blue.svg?logo=kotlin)](https://kotlinlang.org)
 [![License](https://img.shields.io/github/license/porotkin/kotlin-react-compiler)](LICENSE)
 
 [React Compiler](https://react.dev/learn/react-compiler) for `kotlin-react`. A Kotlin/JS compiler plugin that makes
@@ -15,7 +15,7 @@ How it works under the hood: [docs/how-it-works.md](docs/how-it-works.md).
 
 ```kotlin
 plugins {
-    kotlin("multiplatform") version "2.4.21"
+    kotlin("multiplatform") version "2.5.0"
     id("io.github.porotkin.kotlin-react-compiler") version "1.0.9"
 }
 ```
