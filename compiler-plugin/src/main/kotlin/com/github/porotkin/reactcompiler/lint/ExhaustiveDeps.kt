@@ -109,6 +109,9 @@ internal class ExhaustiveDeps(
             .filter { call.symbol in symbols.rawHooks && !it.isStable }
             .filter { dependency -> read.none { it.root == dependency.root && (it.startsWith(dependency) || dependency.startsWith(it)) } }
             .mapTo(linkedSetOf()) { it.toString() }
+        val effectEvents = declared
+            .filter { it.properties.isEmpty() && hookResults[it.root] == EFFECT_EVENT_HOOK }
+            .mapTo(linkedSetOf()) { it.toString() }
 
         // One report for both: the compiler keeps a single diagnostic of a kind for one place.
         val problems = listOfNotNull(
@@ -119,6 +122,10 @@ internal class ExhaustiveDeps(
             unnecessary.takeIf { it.isNotEmpty() }?.let {
                 val it = if (it.size == 1) "it" else "them"
                 "${unnecessary.named("an unnecessary dependency", "unnecessary dependencies")}. Its callback does not read $it: remove $it from the dependencies."
+            },
+            effectEvents.takeIf { it.isNotEmpty() }?.let {
+                val it = if (it.size == 1) "it" else "them"
+                "${effectEvents.named("an effect event in its dependencies", "effect events in its dependencies")}. An effect event always sees the latest values and must not be a dependency: remove $it from the dependencies."
             },
         )
         if (problems.isNotEmpty()) report(callback, "Hook `$hook` has ${problems.joinToString(" It also has ")}")
@@ -233,6 +240,7 @@ private fun IrValueParameter.isDependencies(): Boolean =
 private val DEPENDENCY_PARAMETERS = setOf("dependencies", "deps")
 
 /** The hooks whose result never changes, and those that return a pair whose second part never does. */
-private val HOOKS_RETURNING_STABLE_VALUES = setOf("useRef", "useEffectEvent")
+private const val EFFECT_EVENT_HOOK = "useEffectEvent"
+private val HOOKS_RETURNING_STABLE_VALUES = setOf("useRef", EFFECT_EVENT_HOOK)
 private val HOOKS_RETURNING_SETTERS = setOf("useState", "useReducer", "useActionState", "useTransition")
 private val STABLE_RESULT = FqName("com.github.porotkin.reactcompiler.StableResult")

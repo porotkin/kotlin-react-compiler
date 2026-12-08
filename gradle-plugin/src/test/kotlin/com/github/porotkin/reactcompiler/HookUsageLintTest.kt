@@ -23,6 +23,8 @@ class HookUsageLintTest : LintTest() {
 
             fun useStore(): List<String> = emptyList()
 
+            fun <T : Function<Unit>> useEffectEvent(handler: T): T = handler
+
             @com.github.porotkin.reactcompiler.StableResult
             fun useNotify(): (String) -> Unit = { println(it) }
 
@@ -61,6 +63,8 @@ class HookUsageLintTest : LintTest() {
                 // Without dependencies an effect runs after every render.
                 useEffect { println(title) }
                 useEffect(title, store) { println("${'$'}title ${'$'}store") }
+                val onTick = useEffectEvent { println(count) }
+                useEffect(title) { println(title); onTick() }
                 div { +"${'$'}filtered ${'$'}byProps ${'$'}label ${'$'}onClick ${'$'}onReset ${'$'}onNotify ${'$'}isShown ${'$'}group ${'$'}size" }
             }
 
@@ -79,6 +83,8 @@ class HookUsageLintTest : LintTest() {
                     println("${'$'}name again")
                 }
                 useEffectOnce { println(count) } // ? REACT_EXHAUSTIVE_DEPS
+                val onTick = useEffectEvent { println(count) }
+                useEffect(onTick) { onTick() } // ? REACT_EXHAUSTIVE_DEPS
                 div { +"${'$'}filtered ${'$'}label ${'$'}onClick ${'$'}wrongField ${'$'}onRename" }
             }
 
@@ -112,6 +118,7 @@ class HookUsageLintTest : LintTest() {
         assertTrue("Hook `useCallback` has a missing dependency: `count`." in result.output, result.output)
         assertTrue("It also has an unnecessary dependency: `store`. Its callback does not read it" in result.output, result.output)
         assertTrue("Hook `useEffect` has missing dependencies: `name`, `store`. Its callback reads them, so the hook must run again when they change" in result.output, result.output)
+        assertTrue("Hook `useEffect` has an effect event in its dependencies: `onTick`." in result.output, result.output)
         assertTrue("Hook `useMemo` spreads an array into its dependencies" in result.output, result.output)
         assertTrue("Hook `useLogged` has a missing dependency: `anchor`." in result.output, result.output)
     }
