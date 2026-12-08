@@ -34,7 +34,7 @@ import org.jetbrains.kotlin.ir.visitors.transformChildrenVoid
  * when the receiver, or the value it was read from through getters (`element.style.color = ...`), is mutable and
  * comes from the render scope: a parameter or a local of that function, read directly or through `val`s the lambdas
  * declare. A value a lambda creates, such as an element `useMemo` builds, is a local React Compiler lets it change,
- * and is left as it is.
+ * and is left as it is, and so is a `useRef()` local, which React Compiler already knows is a ref.
  * vite-plugin-react-kotlinjs types `mutableValue()` as returning a value from outside React (`global`), so React
  * Compiler accepts the write in a callback and still rejects it when the callback is called during render. A write
  * outside any lambda runs during render and is left as it is.
@@ -78,7 +78,7 @@ internal class MutableWriteLowering(
                 val index = holder.receiverIndex()
                 val receiver = holder.arguments.getOrNull(index) ?: return
                 if (symbols.isMutable(receiver.type)) {
-                    if (!receiver.isFromRender()) return
+                    if (!receiver.isFrozenRenderValue()) return
                     val b = DeclarationIrBuilder(context, functions.last().symbol, receiver.startOffset, receiver.endOffset)
                     holder.arguments[index] = b.irCall(symbols.mutableValue, receiver.type).apply {
                         typeArguments[0] = receiver.type
@@ -90,20 +90,27 @@ internal class MutableWriteLowering(
             }
         }
 
-        /** Whether this holds a value from the render scope of [root], read directly, through getters or through `val`s declared in lambdas. */
-        private fun IrExpression.isFromRender(): Boolean =
+        /**
+         * Whether this holds a value from the render scope of [root] that React Compiler treats as frozen, read directly,
+         * through getters or through `val`s declared in lambdas. A `useRef()` local is not one: React Compiler knows it is a ref.
+         */
+        private fun IrExpression.isFrozenRenderValue(): Boolean =
             when (val value = unwrapCasts()) {
                 is IrGetValue -> {
                     val declaration = value.symbol.owner
                     when {
+                        declaration.isUseRefLocal() -> false
                         !declaration.isInLambda() -> true
-                        declaration is IrVariable && !declaration.isVar -> declaration.initializer?.isFromRender() == true
+                        declaration is IrVariable && !declaration.isVar -> declaration.initializer?.isFrozenRenderValue() == true
                         else -> false
                     }
                 }
-                is IrCall -> value.symbol.owner.isGetter && value.receiver()?.isFromRender() == true
+                is IrCall -> value.symbol.owner.isGetter && value.receiver()?.isFrozenRenderValue() == true
                 else -> false
             }
+
+        private fun IrValueDeclaration.isUseRefLocal(): Boolean =
+            this is IrVariable && !isVar && (initializer?.unwrapCasts() as? IrCall)?.symbol in symbols.useRefHooks
 
         /** Whether this is declared in a lambda or a local function of [root], as opposed to [root] itself or outside it. */
         private fun IrValueDeclaration.isInLambda(): Boolean {

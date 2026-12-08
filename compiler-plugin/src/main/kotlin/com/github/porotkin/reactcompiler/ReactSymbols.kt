@@ -138,6 +138,8 @@ internal class ReactSymbols private constructor(
     /** `useRef()`: its `current` holds the ref's value. Optional so lint degrades gracefully when absent. */
     val refObjectClass: IrClassSymbol? = finder.findClass(classId(REACT, "RefObject"))
 
+    val useRefHooks: Set<IrSimpleFunctionSymbol> = finder.findFunctions(callable(REACT, "useRef")).toSet()
+
     /** `by useRefValue()`, and `by useLatest()` of kotlin-react-use: delegates that read and write a ref's `current`. */
     val refDelegates: List<IrClassSymbol> =
         listOfNotNull(finder.findClass(classId(REACT, "RefValueInstance")), finder.findClass(classId(REACT_USE, "LatestInstance")))

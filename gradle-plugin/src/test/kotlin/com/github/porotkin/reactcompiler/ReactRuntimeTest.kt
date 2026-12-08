@@ -633,6 +633,18 @@ class ReactRuntimeTest : PluginTest() {
                     }
                     return useMemo(counter) { Counter().apply { count = 4 } }
                 }
+
+                fun useRefs(external: RefObject<Int>) {
+                    val own = useRef(0)
+                    val counterRef = useRef(Counter())
+                    useEffect(external) {
+                        own.current = 5
+                        external.current = 6
+                        val alias = own
+                        alias.current = 7
+                        counterRef.current?.count = 8
+                    }
+                }
                 """,
                 // The render-time write would fail the build; it is here to show it is left as it is.
                 configuration = """reactCompiler { lint { off("REACT_IMMUTABILITY") } }""",
@@ -644,6 +656,10 @@ class ReactRuntimeTest : PluginTest() {
         assertEquals(mapOf("1" to "counter", "2" to "plain"), writes.filterKeys { it == "1" || it == "2" }, "Expected render and plain writes left as they are in:\n$mjs")
         assertFalse(writes.getValue("4").startsWith("mutableValue"), "Expected the write to a counter useMemo creates left as it is in:\n$mjs")
         assertTrue(Regex("""mutableValue\w*\(counter\)""") in mjs, "Expected the effect's write to read counter through mutableValue in:\n$mjs")
+        assertTrue(Regex("""[;{]\s+own\.current = 5;""") in mjs, "Expected the write to a useRef() local left as it is, React Compiler knows it is a ref, in:\n$mjs")
+        assertTrue(Regex("""mutableValue\w*\(external\)\.current = 6""") in mjs, "Expected the write to a ref passed in to read it through mutableValue in:\n$mjs")
+        assertTrue(Regex("""[;{]\s+alias\.current = 7;""") in mjs, "Expected the write to a val aliasing a useRef() local left as it is in:\n$mjs")
+        assertFalse(writes.getValue("8").startsWith("mutableValue"), "Expected the write to a value read through a useRef() local left as it is in:\n$mjs")
     }
 
     /**
