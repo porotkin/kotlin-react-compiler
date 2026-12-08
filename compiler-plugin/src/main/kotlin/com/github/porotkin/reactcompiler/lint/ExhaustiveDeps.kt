@@ -24,10 +24,12 @@ import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
+import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isGetter
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.ir.visitors.acceptVoid
+import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 /**
@@ -65,7 +67,7 @@ internal class ExhaustiveDeps(
         if (declaration.isVar) return
         (value as? IrGetValue)?.symbol?.let(hookResults::get)?.let { hookResults[declaration.symbol] = it }
         val isSetter = callee == "component2" && (call.receiver() as? IrGetValue)?.symbol?.let(hookResults::get) in HOOKS_RETURNING_SETTERS
-        if (value is IrConst || callee in HOOKS_RETURNING_STABLE_VALUES || isSetter) stable += declaration.symbol
+        if (value is IrConst || callee in HOOKS_RETURNING_STABLE_VALUES || call?.symbol?.owner?.hasAnnotation(STABLE_RESULT) == true || isSetter) stable += declaration.symbol
     }
 
     /** Checks [call] of the hook [callee], made in code whose locals belong to the functions in [scope]. */
@@ -233,3 +235,4 @@ private val DEPENDENCY_PARAMETERS = setOf("dependencies", "deps")
 /** The hooks whose result never changes, and those that return a pair whose second part never does. */
 private val HOOKS_RETURNING_STABLE_VALUES = setOf("useRef", "useEffectEvent")
 private val HOOKS_RETURNING_SETTERS = setOf("useState", "useReducer", "useActionState", "useTransition")
+private val STABLE_RESULT = FqName("com.github.porotkin.reactcompiler.StableResult")

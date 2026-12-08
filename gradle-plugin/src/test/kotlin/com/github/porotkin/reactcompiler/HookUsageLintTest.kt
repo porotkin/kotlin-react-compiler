@@ -23,6 +23,9 @@ class HookUsageLintTest : LintTest() {
 
             fun useStore(): List<String> = emptyList()
 
+            @com.github.porotkin.reactcompiler.StableResult
+            fun useNotify(): (String) -> Unit = { println(it) }
+
             val Complete: FC<ItemProps> = FC { props ->
                 val ref = useRef<String>()
                 val (count, setCount) = useState(0)
@@ -43,6 +46,9 @@ class HookUsageLintTest : LintTest() {
                 val total = useState(0)
                 val (_, setTotal) = total
                 val onReset = useCallback { setTotal(0) }
+                // Nor does the result of a hook marked @StableResult.
+                val notify = useNotify()
+                val onNotify = useCallback(title) { notify(title) }
                 // Neither does a local delegated to a ref.
                 val onFilter by react.use.useLatest(props.filter)
                 val isShown = useCallback { item: String -> onFilter(item) }
@@ -55,7 +61,7 @@ class HookUsageLintTest : LintTest() {
                 // Without dependencies an effect runs after every render.
                 useEffect { println(title) }
                 useEffect(title, store) { println("${'$'}title ${'$'}store") }
-                div { +"${'$'}filtered ${'$'}byProps ${'$'}label ${'$'}onClick ${'$'}onReset ${'$'}isShown ${'$'}group ${'$'}size" }
+                div { +"${'$'}filtered ${'$'}byProps ${'$'}label ${'$'}onClick ${'$'}onReset ${'$'}onNotify ${'$'}isShown ${'$'}group ${'$'}size" }
             }
 
             val Incomplete: FC<ItemProps> = FC { props ->
