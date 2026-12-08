@@ -63,6 +63,7 @@ internal class ExhaustiveDeps(
         val callee = call?.symbol?.owner?.name?.asString()
         if (call != null && call.symbol.owner.name.isHookName()) hookResults[declaration.symbol] = callee!!
         if (declaration.isVar) return
+        (value as? IrGetValue)?.symbol?.let(hookResults::get)?.let { hookResults[declaration.symbol] = it }
         val isSetter = callee == "component2" && (call.receiver() as? IrGetValue)?.symbol?.let(hookResults::get) in HOOKS_RETURNING_SETTERS
         if (value is IrConst || callee in HOOKS_RETURNING_STABLE_VALUES || isSetter) stable += declaration.symbol
     }

@@ -39,6 +39,10 @@ class HookUsageLintTest : LintTest() {
                     ref.current = "clicked"
                     setCount(count + limit)
                 }
+                // Also when the state is destructured from a local that holds it.
+                val total = useState(0)
+                val (_, setTotal) = total
+                val onReset = useCallback { setTotal(0) }
                 // Neither does a local delegated to a ref.
                 val onFilter by react.use.useLatest(props.filter)
                 val isShown = useCallback { item: String -> onFilter(item) }
@@ -51,7 +55,7 @@ class HookUsageLintTest : LintTest() {
                 // Without dependencies an effect runs after every render.
                 useEffect { println(title) }
                 useEffect(title, store) { println("${'$'}title ${'$'}store") }
-                div { +"${'$'}filtered ${'$'}byProps ${'$'}label ${'$'}onClick ${'$'}isShown ${'$'}group ${'$'}size" }
+                div { +"${'$'}filtered ${'$'}byProps ${'$'}label ${'$'}onClick ${'$'}onReset ${'$'}isShown ${'$'}group ${'$'}size" }
             }
 
             val Incomplete: FC<ItemProps> = FC { props ->
