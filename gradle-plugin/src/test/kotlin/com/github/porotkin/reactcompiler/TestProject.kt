@@ -389,6 +389,8 @@ private val REACT_HOOK_STUBS =
         var current: T?
     }
 
+    external fun <T : Function<Unit>> useEffectEvent(handler: T): T
+
     fun <T : Any> useRef(initialValue: T? = null): RefObject<T> =
         js("({ current: initialValue })").unsafeCast<RefObject<T>>()
 
@@ -462,4 +464,7 @@ private val REACT_USE_STUBS =
 
     fun <T> useLatest(value: T): LatestInstance<T> =
         LatestInstance(value)
+
+    fun <T> useConstant(block: () -> T): T =
+        block()
     """.trimIndent() + "\n"

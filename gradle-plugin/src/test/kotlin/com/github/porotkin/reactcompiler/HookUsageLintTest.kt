@@ -5,6 +5,64 @@ import org.junit.jupiter.api.Test
 
 class HookUsageLintTest : LintTest() {
     @Test
+    fun `a renamed effect event must be omitted but does not confer stable identity`() {
+        val project = TestProject(dir)
+        project.module(
+            "bindings",
+            """
+            @file:JsModule("react")
+            package bindings
+
+            @com.github.porotkin.reactcompiler.StableResult
+            @JsName("useEffectEvent")
+            external fun <T : Function<*>> useEventWithResult(handler: T): T
+            """,
+        )
+        project.module(
+            "app",
+            """
+            package app
+
+            import react.*
+
+            import bindings.useEventWithResult
+
+            fun useForwardedEvent(): () -> Int = useEventWithResult { 1 }
+
+            fun useConsumer() {
+                val event = useEventWithResult { 2 }
+                val alias = event
+                val forwarded = useForwardedEvent()
+                useEffectOnce { println(event()); println(alias()); println(forwarded()) }
+                useEffect(alias) { println(alias()) }
+            }
+            """,
+            "bindings",
+        )
+
+        val output = project.run(":app:compileKotlinJs").output
+        assertTrue("Hook `useEffectOnce` has a missing dependency: `forwarded`." in output, output)
+        assertTrue("Hook `useEffect` has an effect event in its dependencies: `alias`." in output, output)
+    }
+
+    @Test
+    fun `stable identity does not protect changing properties or setters from unrelated hooks`() {
+        val result = assertLint(
+            """
+            class Store(var count: Int)
+            fun useState() = 0 to Any()
+
+            fun useConsumer() {
+                val store = react.use.useConstant { Store(0) }
+                val (_, other) = useState()
+                useEffectOnce { println(store.count); println(other) } // ? REACT_EXHAUSTIVE_DEPS
+            }
+            """,
+        )
+        assertTrue("missing dependencies: `store.count`, `other`." in result.output, result.output)
+    }
+
+    @Test
     fun `warns about missing and unnecessary dependencies, unless suppressed`() {
         val result = assertLint(
             """
@@ -22,8 +80,6 @@ class HookUsageLintTest : LintTest() {
             }
 
             fun useStore(): List<String> = emptyList()
-
-            fun <T : Function<Unit>> useEffectEvent(handler: T): T = handler
 
             @com.github.porotkin.reactcompiler.StableResult
             fun useNotify(): (String) -> Unit = { println(it) }

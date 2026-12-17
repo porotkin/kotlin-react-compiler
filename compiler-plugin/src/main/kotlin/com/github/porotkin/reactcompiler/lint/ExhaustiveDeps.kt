@@ -24,12 +24,10 @@ import org.jetbrains.kotlin.ir.symbols.IrSymbol
 import org.jetbrains.kotlin.ir.symbols.IrValueSymbol
 import org.jetbrains.kotlin.ir.types.IrType
 import org.jetbrains.kotlin.ir.types.classOrNull
-import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isGetter
 import org.jetbrains.kotlin.ir.visitors.IrVisitorVoid
 import org.jetbrains.kotlin.ir.visitors.acceptChildrenVoid
 import org.jetbrains.kotlin.ir.visitors.acceptVoid
-import org.jetbrains.kotlin.name.FqName
 import org.jetbrains.kotlin.name.Name
 
 /**
@@ -53,21 +51,23 @@ internal class ExhaustiveDeps(
     private val delegated: Map<IrSimpleFunctionSymbol, IrLocalDelegatedProperty>,
 ) {
     /** The hook each local was returned by, which tells the setter of `val (state, setState) = useState()`. */
-    private val hookResults = mutableMapOf<IrValueSymbol, String>()
+    private val hookResults = mutableMapOf<IrValueSymbol, IrSimpleFunction>()
 
-    /** The locals whose value is the same on every render. */
+    /** Locals exempt from dependency lists, including effect events whose identity can change. */
     private val stable = mutableSetOf<IrSymbol>()
 
-    /** Records locals whose value never changes across renders: constants, refs, effect events, and state setters. */
     fun recordVariable(declaration: IrVariable) {
         val value = declaration.initializer ?: return
         val call = value as? IrCall
-        val callee = call?.symbol?.owner?.name?.asString()
-        if (call != null && call.symbol.owner.name.isHookName()) hookResults[declaration.symbol] = callee!!
+        val callee = call?.symbol?.owner
         if (declaration.isVar) return
-        (value as? IrGetValue)?.symbol?.let(hookResults::get)?.let { hookResults[declaration.symbol] = it }
-        val isSetter = callee == "component2" && (call.receiver() as? IrGetValue)?.symbol?.let(hookResults::get) in HOOKS_RETURNING_SETTERS
-        if (value is IrConst || callee in HOOKS_RETURNING_STABLE_VALUES || call?.symbol?.owner?.hasAnnotation(STABLE_RESULT) == true || isSetter) stable += declaration.symbol
+        val hook = callee?.takeIf { it.name.isHookName() } ?: (value as? IrGetValue)?.symbol?.let(hookResults::get)
+        if (hook != null) hookResults[declaration.symbol] = hook
+        val isSetter = callee?.name?.asString() == "component2" &&
+            (call.receiver() as? IrGetValue)?.symbol?.let(hookResults::get)?.symbol in symbols.setterHooks
+        if (value is IrConst || isSetter || hook?.hasStableResult(symbols) == true || hook?.isEffectEvent() == true) {
+            stable += declaration.symbol
+        }
     }
 
     /** Checks [call] of the hook [callee], made in code whose locals belong to the functions in [scope]. */
@@ -110,7 +110,7 @@ internal class ExhaustiveDeps(
             .filter { dependency -> read.none { it.root == dependency.root && (it.startsWith(dependency) || dependency.startsWith(it)) } }
             .mapTo(linkedSetOf()) { it.toString() }
         val effectEvents = declared
-            .filter { it.properties.isEmpty() && hookResults[it.root] == EFFECT_EVENT_HOOK }
+            .filter { it.properties.isEmpty() && hookResults[it.root]?.isEffectEvent() == true }
             .mapTo(linkedSetOf()) { it.toString() }
 
         // One report for both: the compiler keeps a single diagnostic of a kind for one place.
@@ -148,7 +148,7 @@ internal class ExhaustiveDeps(
             properties.size >= prefix.properties.size && properties.subList(0, prefix.properties.size) == prefix.properties
 
         operator fun plus(property: String): Path =
-            Path(root, rootName, properties + property, isStable)
+            Path(root, rootName, properties + property, isStable = false)
 
         override fun toString(): String =
             (listOf(rootName) + properties).joinToString(".")
@@ -238,9 +238,3 @@ private fun IrValueParameter.isDependencies(): Boolean =
     varargElementType != null && name.asString() in DEPENDENCY_PARAMETERS
 
 private val DEPENDENCY_PARAMETERS = setOf("dependencies", "deps")
-
-/** The hooks whose result never changes, and those that return a pair whose second part never does. */
-private const val EFFECT_EVENT_HOOK = "useEffectEvent"
-private val HOOKS_RETURNING_STABLE_VALUES = setOf("useRef", EFFECT_EVENT_HOOK)
-private val HOOKS_RETURNING_SETTERS = setOf("useState", "useReducer", "useActionState", "useTransition")
-private val STABLE_RESULT = FqName("com.github.porotkin.reactcompiler.StableResult")

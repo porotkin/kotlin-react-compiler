@@ -142,6 +142,11 @@ internal class ReactSymbols private constructor(
 
     val useRefHooks: Set<IrSimpleFunctionSymbol> = finder.findFunctions(callable(REACT, "useRef")).toSet()
 
+    val setterHooks = listOf("useState", "useReducer", "useActionState", "useTransition")
+        .flatMap { finder.findFunctions(callable(REACT, it)) }.toSet()
+
+    val stableHooks = useRefHooks + finder.findFunctions(callable(REACT_USE, "useConstant")).toSet()
+
     /** `by useRefValue()`, and `by useLatest()` of kotlin-react-use: delegates that read and write a ref's `current`. */
     val refDelegates: List<IrClassSymbol> =
         listOfNotNull(finder.findClass(classId(REACT, "RefValueInstance")), finder.findClass(classId(REACT_USE, "LatestInstance")))
