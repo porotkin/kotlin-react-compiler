@@ -114,7 +114,7 @@ internal class HookDeclarations(
         target: IrFunctionSymbol,
     ) {
         val name = target.owner.name
-        if (name.isHookName()) {
+        if ((target.owner as? IrSimpleFunction)?.isHook() == true) {
             report(reference, "Hook `$name` is referenced as a value: the hook a component calls could then change between renders. Call the hook directly, and pass its result or its arguments instead.")
         }
     }

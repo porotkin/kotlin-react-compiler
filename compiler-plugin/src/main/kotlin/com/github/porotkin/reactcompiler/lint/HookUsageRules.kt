@@ -32,7 +32,7 @@ internal class HookUsageRules(
         call: IrCall,
         callee: IrSimpleFunction,
     ) {
-        if (callee.name.isHookName() || callee.isUseHook()) checkHookCall(call, callee)
+        if (callee.isHook() || callee.isUseHook()) checkHookCall(call, callee)
         checkHookNamedProperty(call, callee)
         if (call.symbol in symbols.useMemoHooks && call.type.isUnit()) {
             report(

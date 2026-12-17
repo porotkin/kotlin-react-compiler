@@ -1,7 +1,6 @@
 package com.github.porotkin.reactcompiler.lint
 
 import com.github.porotkin.reactcompiler.ReactSymbols
-import com.github.porotkin.reactcompiler.isHookName
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.IrElement
 import org.jetbrains.kotlin.ir.declarations.IrClass
@@ -126,7 +125,7 @@ internal class RenderWalk(
 
     override fun visitCall(expression: IrCall) {
         val callee = expression.symbol.owner
-        val isHook = callee.name.isHookName()
+        val isHook = callee.isHook()
         scope.classifyLambdas(expression, callee, immutability::recordScopeAlias)
         hooks.checkCall(expression, callee)
         if (isHook) dependencies.check(expression, callee, scope.localScope())

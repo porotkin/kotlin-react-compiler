@@ -107,6 +107,69 @@ class HookProjectionTest : PluginTest() {
         assertTrue("Adjusted\$__init__" in both && "42" in both, js)
     }
 
+    private val wrapper = """
+        package lib
+
+        import react.*
+
+        class Channels(val data: Context<Int>, val writer: Context<StateSetter<Int>?>)
+
+        value class Selection(val channels: Channels) {
+            inline operator fun component1(): Int = use(channels.data)
+
+            inline operator fun component2(): StateSetter<Int> = useRequired(channels.writer)
+        }
+
+        inline fun useSelection(channels: Channels): Selection = Selection(channels)
+    """
+
+    @Test
+    fun `only requested hook components are inlined across modules`() {
+        TestProject(dir, realReact = true).apply {
+            module("lib", wrapper)
+            module(
+                "app",
+                """
+                package app
+                import lib.*
+
+                fun useWriter(channels: Channels): (Int) -> Unit {
+                    val [_, write] = useSelection(channels)
+                    return { write(it) }
+                }
+                """,
+                "lib",
+            )
+        }.run(":app:compileDevelopmentExecutableKotlinJs")
+        val js = dir.walkTopDown().first { it.name.endsWith("-app.mjs") }.readText()
+        assertTrue("useRequired(" in js, js)
+        assertFalse("use(" in js, js)
+    }
+
+    @Test
+    fun `hook components cannot be destructured conditionally or passed as functions`() {
+        val result = TestProject(dir, realReact = true).apply {
+            module("lib", wrapper)
+            module(
+                "app",
+                """
+                package app
+                import lib.*
+
+                fun useInvalid(selection: Selection, flag: Boolean) {
+                    if (flag) {
+                        val [_, write] = selection
+                    }
+                    val read = selection::component1
+                }
+                """,
+                "lib",
+            )
+        }.runAndFail(":app:compileKotlinJs")
+        assertTrue("Hook `component2` is called conditionally" in result.output, result.output)
+        assertTrue("Hook `component1` is referenced as a value" in result.output, result.output)
+    }
+
     @Test
     fun `state projections expose the raw React tuple`() {
         TestProject(dir, realReact = true).apply {

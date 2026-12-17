@@ -1,5 +1,8 @@
 package com.github.porotkin.reactcompiler.lint
 
+import com.github.porotkin.reactcompiler.any
+import com.github.porotkin.reactcompiler.isHookName
+import com.github.porotkin.reactcompiler.isStamped
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
 import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
@@ -7,11 +10,19 @@ import org.jetbrains.kotlin.ir.expressions.IrCall
 import org.jetbrains.kotlin.ir.expressions.IrExpression
 import org.jetbrains.kotlin.ir.expressions.IrTypeOperatorCall
 import org.jetbrains.kotlin.ir.types.IrType
+import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.isArray
 import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.isPrimitiveArray
 import org.jetbrains.kotlin.ir.util.isSubtypeOfClass
 import org.jetbrains.kotlin.name.FqName
+
+internal fun IrSimpleFunction.isHook(): Boolean = name.isHookName() || isHookComponent()
+
+internal fun IrSimpleFunction.isHookComponent(): Boolean =
+    isInline && isOperator && name.asString().startsWith("component") &&
+        parameters.singleOrNull()?.type?.classOrNull?.owner?.isValue == true &&
+        (body?.any { it is IrCall && (it.symbol.owner.name.isHookName() || it.symbol.owner.isUseHook()) } ?: isStamped())
 
 private val USE_HOOK = FqName("react.use")
 

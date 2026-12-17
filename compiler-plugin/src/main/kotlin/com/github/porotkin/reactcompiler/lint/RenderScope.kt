@@ -3,7 +3,6 @@ package com.github.porotkin.reactcompiler.lint
 import com.github.porotkin.reactcompiler.ReactSymbols
 import com.github.porotkin.reactcompiler.componentWrapperRenderParameter
 import com.github.porotkin.reactcompiler.isComponentFunction
-import com.github.porotkin.reactcompiler.isHookName
 import com.github.porotkin.reactcompiler.isOnBuilder
 import com.github.porotkin.reactcompiler.optsOutOfMemo
 import com.github.porotkin.reactcompiler.renderBuilderParameter
@@ -46,7 +45,7 @@ internal class RenderScope(
 
     fun frameFor(declaration: IrSimpleFunction): Frame {
         val scope = when {
-            declaration.name.isHookName() -> Scope.HOOK
+            declaration.isHook() -> Scope.HOOK
             declaration.isComponentFunction(symbols) -> Scope.COMPONENT
             else -> Scope.OTHER
         }

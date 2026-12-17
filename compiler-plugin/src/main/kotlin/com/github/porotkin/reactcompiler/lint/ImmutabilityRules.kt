@@ -1,7 +1,6 @@
 package com.github.porotkin.reactcompiler.lint
 
 import com.github.porotkin.reactcompiler.ReactSymbols
-import com.github.porotkin.reactcompiler.isHookName
 import com.github.porotkin.reactcompiler.isOnBuilder
 import org.jetbrains.kotlin.ir.IrBuiltIns
 import org.jetbrains.kotlin.ir.declarations.IrFile
@@ -133,7 +132,7 @@ internal class ImmutabilityRules(
                 when {
                     // The value of `var state by useState()`.
                     local != null -> if (local.delegate?.type?.let(lint::isState) == true) Immutability.SNAPSHOT else Immutability.NONE
-                    callee.name.isHookName() || callee.isUseHook() -> Immutability.FROZEN
+                    callee.isHook() || callee.isUseHook() -> Immutability.FROZEN
                     symbol == builtIns.checkNotNullSymbol -> arguments[0]?.immutability() ?: Immutability.NONE
                     receiver == null -> Immutability.NONE
                     // The first of `val (state, setState) = useState()`.
