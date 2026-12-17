@@ -5,6 +5,110 @@ import org.junit.jupiter.api.Test
 
 class HookUsageLintTest : LintTest() {
     @Test
+    fun `forwarded stable hook results stay stable within and across modules`() {
+        val project = TestProject(dir)
+        project.module(
+            "library",
+            """
+            package library
+
+            import react.StateSetter
+
+            private val setter = StateSetter<Int>()
+
+            @com.github.porotkin.reactcompiler.StableResult
+            fun useSetter(key: String): StateSetter<Int> = setter
+
+            fun useForwarded(): StateSetter<Int> = useSetter("count")
+            fun useChanging(): StateSetter<Int> = StateSetter()
+            fun useOptional(): StateSetter<Int>? = useSetter("optional")
+            fun useMixed(enabled: Boolean): StateSetter<Int> {
+                val stable = useSetter("on")
+                if (enabled) return stable
+                return StateSetter()
+            }
+            @Suppress("REACT_RULES_OF_HOOKS")
+            fun useChoice(enabled: Boolean): StateSetter<Int> {
+                if (enabled) return useSetter("a")
+                return useSetter("b")
+            }
+            fun useCast(): Any = useSetter("cast") as Any
+            fun useConstant(): Any = Any()
+            fun useRef(): Any = Any()
+            fun useFake(): Any = useConstant()
+            fun useService(): List<Int> = react.use.useConstant { listOf(1) }
+            fun useWrapped(): () -> StateSetter<Int> {
+                val stable = useSetter("wrapped")
+                return { stable }
+            }
+            """,
+        )
+        project.module(
+            "app",
+            """
+            package app
+
+            import library.*
+            import library.useConstant as useFakeConstant
+            import library.useRef as useFakeRef
+            import react.*
+
+            fun useConsumer(enabled: Boolean) {
+                val direct = useSetter("direct")
+                val local = useLocal()
+                val imported = useForwarded()
+                val outer = useOuter()
+                val changing = useChanging()
+                val optional = useOptional()
+                val mixed = useMixed(enabled)
+                val wrapped = useWrapped()
+                val choice = useChoice(enabled)
+                val cast = useCast()
+                val fake = useFake()
+                val fakeConstant = useFakeConstant()
+                val fakeRef = useFakeRef()
+                val service = useService()
+                val constant = react.use.useConstant { 2 }
+                useEffectOnce {
+                    println(direct)
+                    println(local)
+                    println(imported)
+                    println(outer)
+                    println(changing)
+                    println(optional)
+                    println(mixed)
+                    println(wrapped)
+                    println(choice)
+                    println(cast)
+                    println(fake)
+                    println(fakeConstant)
+                    println(fakeRef)
+                    println(service)
+                    println(constant)
+                }
+            }
+
+            fun useLocal(): StateSetter<Int> = useForwarded()
+
+            fun useOuter(): StateSetter<Int> = useInner()
+
+            fun useInner(): StateSetter<Int> = useLocal()
+            """,
+            "library",
+        )
+
+        val output = project.run(":app:compileKotlinJs").output
+        val changing = "`changing`, `optional`, `mixed`, `wrapped`, `choice`, `cast`, `fake`, `fakeConstant`, `fakeRef`"
+        assertTrue("Hook `useEffectOnce` has missing dependencies: $changing." in output, output)
+
+        // Changing only the body must invalidate the inferred marker for downstream callers.
+        val library = dir.resolve("library/src/jsMain/kotlin/Library.kt")
+        library.writeText(library.readText().replace("useSetter(\"count\")", "StateSetter()"))
+        val rebuilt = project.run(":app:compileKotlinJs").output
+        assertTrue("Hook `useEffectOnce` has missing dependencies: `local`, `imported`, `outer`, $changing." in rebuilt, rebuilt)
+    }
+
+    @Test
     fun `a renamed effect event must be omitted but does not confer stable identity`() {
         val project = TestProject(dir)
         project.module(

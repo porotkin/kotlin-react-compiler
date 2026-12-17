@@ -1,9 +1,9 @@
 package com.github.porotkin.reactcompiler
 
 /**
- * Marks a hook that returns the same value on every render, such as a setter read from context, so the linter does
- * not ask for it in the dependencies of effects, `useMemo` and `useCallback`, as it does not for a `useRef()` or a
- * `useState()` setter.
+ * Promises the same result identity across renders of a mounted caller, even when arguments change.
+ * The linter trusts this promise for effects, `useMemo` and `useCallback` and propagates it to forwarding hooks.
+ * Do not annotate a hook that selects between different stable objects, or an effect event.
  */
 @Target(AnnotationTarget.FUNCTION)
 @Retention(AnnotationRetention.BINARY)

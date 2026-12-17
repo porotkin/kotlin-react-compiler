@@ -10,6 +10,7 @@ import com.github.porotkin.reactcompiler.hook.TupleProjectionLowering
 import com.github.porotkin.reactcompiler.lint.LintConfig
 import com.github.porotkin.reactcompiler.lint.LintReporter
 import com.github.porotkin.reactcompiler.lint.ReactLint
+import com.github.porotkin.reactcompiler.lint.propagateStableResults
 import org.jetbrains.kotlin.backend.common.extensions.IrGenerationExtension
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrModuleFragment
@@ -38,6 +39,7 @@ class ReactCompilerIrGenerationExtension internal constructor(
         val file = moduleFragment.files.firstOrNull() ?: return
         val finder = pluginContext.finderForSource(file)
         val symbols = ReactSymbols.resolve(finder, pluginContext) ?: return
+        propagateStableResults(moduleFragment, pluginContext, symbols)
         val reporter = LintReporter(pluginContext, lint)
         ReactLint(symbols, reporter, pluginContext.irBuiltIns).check(moduleFragment)
         listOf(

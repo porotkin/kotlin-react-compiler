@@ -99,6 +99,8 @@ internal class ReactSymbols private constructor(
         .findProperties(CallableId(PROPS_WITH_CHILDREN, Name.identifier("children")))
         .singleOrNull()?.owner?.setter?.symbol
         ?: missing("${PROPS_WITH_CHILDREN.asFqNameString()}.children")
+    val stableResult = finder.findConstructors(classId(REACT_COMPILER, "StableResult")).singleOrNull()
+
     val stamped: IrConstructorSymbol = finder
         .findConstructors(classId(REACT_COMPILER, "Stamped"))
         .singleOrNull()
