@@ -65,7 +65,10 @@ internal object ElementWrappers {
         context: IrPluginContext,
         symbols: ReactSymbols,
     ) {
-        if (!function.isElementWrapper()) return
+        if (!function.isElementWrapper()) {
+            if (resolve(function, symbols) != null) context.stamp(function, symbols)
+            return
+        }
         val signature = signatureOf(function, symbols)
             ?: return report(
                 context,
@@ -94,7 +97,6 @@ internal object ElementWrappers {
         function: IrSimpleFunction,
         symbols: ReactSymbols,
     ): VerifiedWrapper? {
-        if (!function.isElementWrapper()) return null
         val signature = signatureOf(function, symbols) ?: return null
         val propSetters = signature.propParameters.map { signature.propsClass.writablePropertySetter(it.name) ?: return null }
         val verified = if (function.body != null) hasValidBody(function, signature, propSetters) else function.isStamped()

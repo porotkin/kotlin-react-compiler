@@ -1,5 +1,6 @@
 package com.github.porotkin.reactcompiler
 
+import com.github.porotkin.reactcompiler.component.ElementWrappers
 import org.jetbrains.kotlin.ir.declarations.IrDeclaration
 import org.jetbrains.kotlin.ir.declarations.IrFunction
 import org.jetbrains.kotlin.ir.declarations.IrParameterKind
@@ -124,7 +125,7 @@ internal fun IrCall.createsElement(symbols: ReactSymbols): Boolean =
     isOnBuilder(symbols) && (
         symbol.owner.isElementBuilder() ||
             symbol.owner.isChildrenBuilderMember("child", symbols) ||
-            symbol.owner.isElementWrapper()
+            ElementWrappers.resolve(symbol.owner, symbols) != null
     )
 
 /** Whether [this] call creates a React component (`FC`, `@ComponentWrapper`, `memo`, `forwardRef`, `lazy`). */

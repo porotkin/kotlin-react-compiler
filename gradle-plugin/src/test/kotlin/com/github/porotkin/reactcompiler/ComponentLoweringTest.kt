@@ -653,7 +653,6 @@ class ComponentLoweringTest : PluginTest() {
                     internal val setter: Provider<(T) -> Unit>,
                     val component: FC<ValueContextProps<T>>,
                 ) {
-                    @ElementWrapper
                     context(builder: ChildrenBuilder)
                     operator fun invoke(
                         value: T,
