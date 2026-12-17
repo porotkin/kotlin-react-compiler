@@ -3,6 +3,7 @@ package com.github.porotkin.reactcompiler
 import org.jetbrains.kotlin.backend.common.extensions.DeclarationFinder
 import org.jetbrains.kotlin.backend.common.extensions.IrPluginContext
 import org.jetbrains.kotlin.ir.declarations.IrClass
+import org.jetbrains.kotlin.ir.declarations.IrSimpleFunction
 import org.jetbrains.kotlin.ir.symbols.IrClassSymbol
 import org.jetbrains.kotlin.ir.symbols.IrConstructorSymbol
 import org.jetbrains.kotlin.ir.symbols.IrSimpleFunctionSymbol
@@ -13,6 +14,7 @@ import org.jetbrains.kotlin.ir.types.classOrNull
 import org.jetbrains.kotlin.ir.types.classifierOrNull
 import org.jetbrains.kotlin.ir.types.makeNullable
 import org.jetbrains.kotlin.ir.util.defaultType
+import org.jetbrains.kotlin.ir.util.fqNameWhenAvailable
 import org.jetbrains.kotlin.ir.util.hasAnnotation
 import org.jetbrains.kotlin.ir.util.isSubtypeOfClass
 import org.jetbrains.kotlin.name.CallableId
@@ -162,6 +164,18 @@ internal class ReactSymbols private constructor(
 
     private fun IrClass.isMarkedMutable(): Boolean =
         hasAnnotation(MUTABLE) || superTypes.any { it.classOrNull?.owner?.isMarkedMutable() == true }
+
+    fun rawTupleHooks(factory: IrSimpleFunction, wrapper: IrClass): Collection<IrSimpleFunctionSymbol> {
+        if (factory.fqNameWhenAvailable?.parent() != REACT || wrapper.fqNameWhenAvailable?.parent() != REACT) return emptyList()
+        return finder.findFunctions(callable(REACT_RAW, "${factory.name}Raw"))
+    }
+
+    fun tupleComponent(name: Name): IrSimpleFunctionSymbol? {
+        val index = name.asString().removePrefix("component").toIntOrNull() ?: return null
+        return finder.findFunctions(callable(FqName("js.array"), name.asString())).singleOrNull {
+            it.owner.parameters.singleOrNull()?.type?.classFqName == FqName("js.array.Tuple$index")
+        }
+    }
 
     val stateInstanceClass: IrClassSymbol? = finder.findClass(classId(REACT, "StateInstance"))
     val stateSetterClass: IrClassSymbol? = finder.findClass(classId(REACT, "StateSetter"))

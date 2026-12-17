@@ -6,6 +6,7 @@ import com.github.porotkin.reactcompiler.hook.EffectHookLowering
 import com.github.porotkin.reactcompiler.hook.HookCallLowering
 import com.github.porotkin.reactcompiler.hook.HookDirectiveLowering
 import com.github.porotkin.reactcompiler.hook.MutableWriteLowering
+import com.github.porotkin.reactcompiler.hook.TupleProjectionLowering
 import com.github.porotkin.reactcompiler.lint.LintConfig
 import com.github.porotkin.reactcompiler.lint.LintReporter
 import com.github.porotkin.reactcompiler.lint.ReactLint
@@ -40,6 +41,7 @@ class ReactCompilerIrGenerationExtension internal constructor(
         val reporter = LintReporter(pluginContext, lint)
         ReactLint(symbols, reporter, pluginContext.irBuiltIns).check(moduleFragment)
         listOf(
+            TupleProjectionLowering(pluginContext, symbols),
             DelegateLowering(pluginContext, symbols),
             HookCallLowering(pluginContext, symbols),
             EffectHookLowering(pluginContext, symbols),

@@ -9,6 +9,58 @@ import java.util.UUID
 
 class ReactRuntimeTest : PluginTest() {
     @Test
+    fun `state projections retain lazy initialization and functional updates`() {
+        TestProject(dir, realReact = true).apply {
+            module(
+                "app",
+                """
+                @file:OptIn(kotlin.js.ExperimentalJsExport::class)
+                @file:Suppress("REACT_ONLY_EXPORT_COMPONENTS")
+                package app
+                import react.*
+
+                external interface ButtonProps : FragmentProps {
+                    var onClick: () -> Unit
+                }
+                private val button = "button".unsafeCast<ElementType<ButtonProps>>()
+
+                val Counter = FC<Props> {
+                    val [count, setCount] = useState { 5 }
+                    val [optimistic, _] = useOptimistic(count) { n, action: Int -> n + action }
+                    val previous = useRef(setCount)
+                    useEffect(count) {
+                        check(previous.current === setCount)
+                    }
+                    button {
+                        onClick = { setCount { it + 1 } }
+                        +optimistic.toString()
+                    }
+                }
+
+                @JsExport
+                fun counter(): Any = Counter
+                """,
+            )
+        }.run(":app:compileDevelopmentExecutableKotlinJs")
+        val output = runWithReactCompiler(
+            "app",
+            """
+            const container = document.createElement('div');
+            const root = createRoot(container);
+            await act(async () => root.render(React.createElement(m.counter())));
+            const values = [container.textContent];
+            for (let i = 0; i < 2; i++) {
+              await act(async () => container.querySelector('button').click());
+              values.push(container.textContent);
+            }
+            await act(async () => root.unmount());
+            console.log(JSON.stringify([values, consoleErrors]));
+            """.trimIndent(),
+        )
+        assertEquals("""[["5","6","7"],[]]""", output)
+    }
+
+    @Test
     fun `renders conditional helpers, memoizes helper args, and preserves hook helper state in React 19`() {
         TestProject(dir, realReact = true).apply {
             module(
