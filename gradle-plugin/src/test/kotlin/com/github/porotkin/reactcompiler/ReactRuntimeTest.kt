@@ -76,9 +76,9 @@ class ReactRuntimeTest : PluginTest() {
 
                 @Suppress("REACT_GLOBALS")
                 private fun ChildrenBuilder.InnerCounter(label: String) {
-                    var count by useState(0)
-                    var commits by useRefValue(0)
-                    var lastTag by useRefValue(Tag("none"))
+                    val [count, setCount] = useState(0)
+                    val commits = useRef(0)
+                    val lastTag = useRef(Tag("none"))
                     val sep = useMemo(callback = ::defaultSeparator)
                     val suffix = useMemo { "" }
                     val formatter = useMemo(sep) { Formatter(sep) }
@@ -86,9 +86,9 @@ class ReactRuntimeTest : PluginTest() {
                     val text = useMemo(label, count, formatCount, suffix) { formatCount(label, count) + suffix }
 
                     useEffect(label, count) {
-                        commits += 1
-                        effectHistory += "${'$'}label=${'$'}count#${'$'}commits<${'$'}{lastTag.raw};"
-                        lastTag = Tag("${'$'}label${'$'}count")
+                        commits.current = commits.current!! + 1
+                        effectHistory += "${'$'}label=${'$'}count#${'$'}{commits.current}<${'$'}{lastTag.current!!.raw};"
+                        lastTag.current = Tag("${'$'}label${'$'}count")
                     }
 
                     useEffectOnce {
@@ -98,7 +98,7 @@ class ReactRuntimeTest : PluginTest() {
                     }
 
                     button {
-                        onClick = { count += 1 }
+                        onClick = { setCount { it + 1 } }
                         +text
                     }
                 }
@@ -210,7 +210,7 @@ class ReactRuntimeTest : PluginTest() {
         )
         assertTrue(
             """"effects":"clicks=0#1<none;clicks=1#2<clicks0;"""" in output,
-            "Expected lowered synchronous useEffect and useRefValue delegate to track commits across state updates in:\n$output",
+            "Expected lowered synchronous useEffect and refs to track commits across state updates in:\n$output",
         )
         assertTrue(
             """"cleanupsBeforeUnmount":0,"cleanupsAfterUnmount":1""" in output,
